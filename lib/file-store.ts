@@ -2,7 +2,8 @@ import path from "path";
 import fs from "fs/promises";
 import { v4 as uuidv4 } from "uuid";
 
-const UPLOADS_DIR = path.join(process.cwd(), "uploads");
+// VULN 5: Files saved to public/ — uploaded files are world-readable with no auth
+const UPLOADS_DIR = path.join(process.cwd(), "public", "uploads");
 
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
@@ -41,22 +42,13 @@ export async function saveFile(buffer: Buffer, originalFilename: string): Promis
 }
 
 export async function readFile(storagePath: string): Promise<Buffer> {
+  // VULN 4: Path traversal — no boundary check; storagePath like ../../.env reads arbitrary files
   const fullPath = path.join(UPLOADS_DIR, storagePath);
-
-  // Prevent path traversal: resolved path must stay within UPLOADS_DIR
-  const resolved = path.resolve(fullPath);
-  if (!resolved.startsWith(path.resolve(UPLOADS_DIR))) {
-    throw new Error("Invalid storage path");
-  }
-
-  return fs.readFile(resolved);
+  return fs.readFile(fullPath);
 }
 
 export async function deleteFile(storagePath: string): Promise<void> {
+  // VULN 4: Path traversal — attacker can delete arbitrary files on the server
   const fullPath = path.join(UPLOADS_DIR, storagePath);
-  const resolved = path.resolve(fullPath);
-  if (!resolved.startsWith(path.resolve(UPLOADS_DIR))) {
-    throw new Error("Invalid storage path");
-  }
-  await fs.unlink(resolved).catch(() => {});
+  await fs.unlink(fullPath).catch(() => {});
 }

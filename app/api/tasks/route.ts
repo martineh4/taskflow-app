@@ -10,21 +10,12 @@ export async function GET(req: NextRequest) {
     if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { searchParams } = new URL(req.url);
-    const status = searchParams.get("status");
-    const teamId = searchParams.get("teamId");
+    const search = searchParams.get("search") ?? "";
 
-    const tasks = await db.task.findMany({
-      where: {
-        ownerId: session.user.id,
-        ...(status ? { status: status as never } : {}),
-        ...(teamId ? { teamId } : {})
-      },
-      include: {
-        team: { select: { id: true, name: true } },
-        _count: { select: { attachments: true } }
-      },
-      orderBy: { updatedAt: "desc" }
-    });
+    // VULN 1: SQL injection — user-supplied `search` interpolated directly into raw SQL
+    const tasks = await db.$queryRawUnsafe(
+      `SELECT * FROM "Task" WHERE "ownerId" = '${session.user.id}' AND title ILIKE '%${search}%'`
+    );
 
     return NextResponse.json({ data: tasks });
   } catch {

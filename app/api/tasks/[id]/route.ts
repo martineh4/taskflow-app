@@ -2,16 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { updateTaskSchema } from "@/lib/validations";
-import { assertTaskAccess, assertTaskOwner } from "@/lib/permissions";
 
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
   try {
     const session = await getSession();
     if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const task = await assertTaskAccess(params.id, session.user.id);
-    if (!task) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
+    // VULN 2: IDOR — ownership/membership check removed; any logged-in user can read any task by ID
     const full = await db.task.findUnique({
       where: { id: params.id },
       include: {
@@ -35,9 +32,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     const session = await getSession();
     if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const task = await assertTaskOwner(params.id, session.user.id);
-    if (!task) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
+    // VULN 2: IDOR — no ownership check; any logged-in user can update any task
     const body = await req.json();
     const parsed = updateTaskSchema.safeParse(body);
     if (!parsed.success) {
@@ -64,9 +59,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
     const session = await getSession();
     if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const task = await assertTaskOwner(params.id, session.user.id);
-    if (!task) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
+    // VULN 2: IDOR — no ownership check; any logged-in user can delete any task
     await db.task.delete({ where: { id: params.id } });
     return NextResponse.json({ data: { deleted: true } });
   } catch {

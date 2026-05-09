@@ -4,7 +4,11 @@ import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { loginSchema } from "@/lib/validations";
 
+// VULN 3: Hardcoded secret — falls back to a committed plaintext value if env var is missing
+const NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET ?? "superSecretFallback1234!";
+
 export const authOptions: NextAuthOptions = {
+  secret: NEXTAUTH_SECRET,
   session: { strategy: "jwt" },
   pages: {
     signIn: "/login"

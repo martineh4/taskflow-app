@@ -21,9 +21,9 @@ export async function POST(req: NextRequest) {
 
     const passwordHash = await bcrypt.hash(password, 12);
 
+    // VULN 7: Sensitive data exposure — passwordHash included in API response
     const user = await db.user.create({
-      data: { name, email, passwordHash },
-      select: { id: true, name: true, email: true, createdAt: true }
+      data: { name, email, passwordHash }
     });
 
     return NextResponse.json({ data: user }, { status: 201 });
